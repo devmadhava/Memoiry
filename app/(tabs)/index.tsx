@@ -1,74 +1,107 @@
-import { Image, StyleSheet, Platform } from 'react-native';
-
-import { HelloWave } from '@/components/HelloWave';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
+import { Image, StyleSheet, Platform, ScrollView, View, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import HomeScreenHeader from '@/components/headers/HomeScreenHeader';
+import useAppStore from '@/store/appStore';
+import HomeScreenCard from '@/components/cards/HomeScreenCard';
+import { useEffect, useState } from 'react';
+import DatePicker from '@/components/DateFilter';
+import useCurrentDate from '@/hooks/useCurrentDate';
+import JournalCard from '@/components/cards/JournalCard';
+import LoadingCard from '@/components/cards/LoadingCard';
+import useLanguageStore from '@/store/languageStore';
+import textStyles from '@/styles/text';
+import { moderateScale } from 'react-native-size-matters';
+import { fetchJournalsWithEntriesOnDate, fetchJournalsWithEntriesOrEmptyForDate } from '@/services/sqlite/journals';
+import { useSQLiteContext } from 'expo-sqlite';
+import { HomeScreenData } from '@/types/crud-types';
+import { isDateCurrentDate, isValidDateBetweenCreatedJournalAndCurrent } from '@/services/dates';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12'
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          Tap the Explore tab to learn more about what's included in this starter app.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          When you're ready, run{' '}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
-  );
+    const [date, setDate] = useState(new Date());
+    const [data, setData] = useState<null | HomeScreenData[]>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    
+    const {currentDate, date : currentNumericDate, month : currentMonth, year : currentYear} = useCurrentDate();
+    const {colors} = useAppStore();
+    const {intl} = useLanguageStore();
+    const db = useSQLiteContext();
+    
+
+    useEffect(() => {
+        if (isLoading) return;
+        const runFetch = async () => {
+            const formattedDate = date.toISOString().slice(0, 10);
+            const currenFormattedtDate = new Date().toISOString().slice(0, 10);
+
+            try {
+                const result = await fetchJournalsWithEntriesOnDate(db, formattedDate);
+                const refinedResult = result.filter((journal) => {
+                    const journalCreatedAt = new Date(journal.CreatedAt);
+                    journalCreatedAt.setHours(0, 0, 0, 0);
+                    const givenDate = date;
+                    givenDate.setHours(0, 0, 0, 0);
+                    return givenDate >= journalCreatedAt;
+                })
+
+                setData(refinedResult);
+            } catch (error) {
+                console.error(error);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        
+        setIsLoading(true);
+        runFetch();
+    }, [date, currentNumericDate, currentDate]);
+
+    async function requestDateChange(selectedDate: Date) {
+        setDate(selectedDate);
+    }
+
+    return (
+        <SafeAreaView style={[styles.wrapper, {backgroundColor: colors.background}]}>
+            <HomeScreenHeader style={{marginBottom: 16}} />
+            <ScrollView contentContainerStyle={styles.contentContainer}>
+                <HomeScreenCard date={currentNumericDate} year={currentYear} month={currentMonth}/>
+                <DatePicker onDateChange={requestDateChange}  value={date} setValue={setDate}/>
+                {isLoading ? (
+                    <LoadingCard color={colors.background} />
+                ) : (
+                    
+                    data && data?.length > 0 ? (
+                        data.map((journal, index) => {
+                            const cardColor = colors.cardColors[index % data.length];
+                            return (
+                                <JournalCard
+                                    title={journal.Title}
+                                    description={journal.Entry?.Title}
+                                    name={journal.Tags.join(' ')}
+                                    date={date}
+                                    id={journal.JournalID}
+                                    key={journal.JournalID}
+                                    color={cardColor}
+                                />
+                            )
+                        })
+                    ) : (
+                        <Text style={{textAlign: 'center', color: colors.text, marginVertical: moderateScale(25), ...textStyles.headline}}>No Journal Found...</Text>
+                    )
+
+                )}
+            </ScrollView>
+        </SafeAreaView>
+    );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+    wrapper: {
+        flex: 1,
+    },
+    contentContainer: {
+        width: '90%',
+        marginHorizontal: 'auto',
+        gap: 24,
+        paddingBottom: 60 + 25 + 16,
+    }
 });
