@@ -57,38 +57,64 @@ export async function createJournalEntry(db: SQLiteDatabase, title: string, tag:
 }
 
 /**
- * Retrieves all journals with their tags, including an entry for a specific date if it exists.
- * If no entry exists for the given date, the entry details will be `null`.
+ * Fetches a journal by its ID.
  *
  * @async
  * @param {SQLiteDatabase} db - The SQLite database instance.
- * @param {string} date - The date for which the entry is being queried (format: YYYY-MM-DD).
- * @returns {Promise<Array<{
+ * @param {number} journalId - The ID of the journal to fetch.
+ * @returns {Promise<{
  *   JournalID: number;
  *   Title: string;
  *   CreatedAt: string;
  *   UpdatedAt: string;
- *   Tags: string[];
- *   Entry: {
- *     EntryID: number | null;
- *     Date: string | null;
- *     Title: string | null;
- *     Content: string | null;
- *   } | null;
- * }>>} An array of journal objects, each with associated tags and entry details (or `null` if no entry exists).
- *
- * @throws {Error} If the query fails.
+ * } | null>} The journal data or null if not found.
  *
  * @example
- * const journals = await fetchJournalsWithEntriesOnDate(db, "2024-12-18");
+ * const journal = await fetchJournalById(db, 1);
+ * console.log(journal);
+ */
+export async function fetchJournalById(
+    db: SQLiteDatabase,
+    journalId: number
+): Promise<{
+    JournalID: number;
+    Title: string;
+    CreatedAt: string;
+    UpdatedAt: string;
+} | null> {
+    const result = await db.getFirstAsync<{
+        JournalID: number;
+        Title: string;
+        CreatedAt: string;
+        UpdatedAt: string;
+    }>(`
+        SELECT JournalID, Title, CreatedAt, UpdatedAt
+        FROM Journals
+        WHERE JournalID = ?;
+    `, [journalId]);
+
+    return result || null;
+}
+
+/**
+ * Fetches all journals with their tags, regardless of whether they have entries for a specific date.
+ * This function shows all journals that were created before or on the selected date.
+ *
+ * @async
+ * @param {SQLiteDatabase} db - The SQLite database instance.
+ * @param {string} date - The date for filtering journals (format: YYYY-MM-DD).
+ * @returns {Promise<HomeScreenData[]>} An array of journal objects with associated tags and entry details (if any).
+ *
+ * @example
+ * const journals = await fetchAllJournalsForDate(db, "2024-12-18");
  * console.log(journals);
  */
-export async function fetchJournalsWithEntriesOnDate(
+export async function fetchAllJournalsForDate(
     db: SQLiteDatabase,
     date: string
 ): Promise<HomeScreenData[]> {
-    // Query to fetch journals and entries for the given date
-    const journalsWithEntriesQuery = `
+    // Query to fetch all journals created before or on the given date
+    const journalsQuery = `
         SELECT 
             J.JournalID,
             J.Title,
@@ -100,6 +126,7 @@ export async function fetchJournalsWithEntriesOnDate(
             E.Content AS EntryContent
         FROM Journals J
         LEFT JOIN Entries E ON J.JournalID = E.JournalID AND E.Date = ?
+        WHERE DATE(J.CreatedAt) <= ?
         ORDER BY J.CreatedAt DESC;
     `;
 
@@ -112,7 +139,7 @@ export async function fetchJournalsWithEntriesOnDate(
         EntryDate: string | null;
         EntryTitle: string | null;
         EntryContent: string | null;
-    }>(journalsWithEntriesQuery, [date]);
+    }>(journalsQuery, [date, date]);
 
     if (!journalRows || journalRows.length === 0) {
         return [];
@@ -158,6 +185,9 @@ export async function fetchJournalsWithEntriesOnDate(
             : null,
     }));
 }
+
+
+
 
 
 /**

@@ -75,7 +75,7 @@ export default function GalleryScreen() {
                     ) : (
                         <View style={[styles.messageContainer, {backgroundColor: 'rgba(0, 0, 0, 0.1)'}]}>
                             <Text style={{textAlign: 'center', color: colors.text, ...textStyles.headline}}>{intl("createAnAccountToUseThisFeature")}</Text>
-                            <PrimaryButton style={{alignSelf: 'center', marginTop: 16}} onPress={() => router.push("/")} label={intl("login")} />
+                            <PrimaryButton style={{alignSelf: 'center', marginTop: 16}} onPress={() => router.push("/profile-setup")} label={intl("profileSetup")} />
                         </View>
                     )}
             </View>

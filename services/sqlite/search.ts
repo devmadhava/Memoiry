@@ -95,3 +95,32 @@ export async function searchEntriesByTermAndDate(
             : null,
     }));
 }
+
+/**
+ * Resets the entire database by clearing all journal-related tables.
+ * Deletes all data from Journals, Entries, Tags, JournalTags, Images, and Users tables.
+ *
+ * @param db - The SQLite database instance.
+ * @returns A Promise that resolves when the database has been cleared.
+ *
+ * @example
+ * const db = useSQLiteContext();
+ * await resetDatabase(db);
+ * console.log("Database reset successfully");
+ */
+export async function resetDatabase(db: SQLiteDatabase): Promise<void> {
+    try {
+        // Clear all tables individually
+        await db.runAsync("DELETE FROM Journals;");
+        await db.runAsync("DELETE FROM Entries;");
+        await db.runAsync("DELETE FROM Tags;");
+        await db.runAsync("DELETE FROM JournalTags;");
+        await db.runAsync("DELETE FROM Images;");
+        await db.runAsync("DELETE FROM Users;");
+
+        console.log("Database reset successfully");
+    } catch (error) {
+        console.error("Failed to reset database:", error);
+        throw new Error("Database reset failed: " + (error as Error).message);
+    }
+}

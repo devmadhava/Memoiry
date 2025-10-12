@@ -21,5 +21,13 @@
     "cannotEditOldEntries": "CannotFindEntries",
     "noEntryForThisDate": "No Entry was provided for this date",
     "password": "Password",
-    "enterTheDetails": "Enter the details"
+    "enterTheDetails": "Enter the details",
+    "welcomeToMemoiry": "Welcome to Memoiry",
+    "setUpYourProfile": "Set up your profile to get started",
+    "whatShouldWeCallYou": "What should we call you?",
+    "enterYourName": "Enter your name",
+    "continue": "Continue",
+    "profileSetup": "Profile Setup",
+    "nameRequired": "Name is required",
+    "profileCreatedSuccessfully": "Profile created successfully!"
 }

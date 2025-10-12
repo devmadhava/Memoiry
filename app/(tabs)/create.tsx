@@ -11,7 +11,8 @@ import viewStyles from '@/styles/views';
 import { createJournalEntry } from '@/services/sqlite/journals';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import useLanguageStore from '@/store/languageStore';
-
+import { router } from 'expo-router';
+import useCurrentDate from '@/hooks/useCurrentDate';
 
 export default function TabTwoScreen() {
   const db = SQLite.useSQLiteContext();
@@ -19,15 +20,35 @@ export default function TabTwoScreen() {
   const [postTag, setPostTag] = useState<string>('');
   const {colors} = useAppStore();
   const {intl} = useLanguageStore();
+  const {currentDate} = useCurrentDate();
 
   async function handlePress() {
+        if (!postTitle.trim()) {
+            alert('Please enter a journal title');
+            return;
+        }
+
         try {
-            const journalId = await createJournalEntry(db, postTitle, postTag);
+            const journalId = await createJournalEntry(db, postTitle.trim(), postTag.trim() || 'General');
+            
+            // Clear the form
             setPostTitle('');
             setPostTag('');
+            
             console.log("Journal saved with ID: " + journalId);
+            
+            // Navigate to editor with the new journal
+            const formattedDate = currentDate.toISOString().slice(0, 10);
+            router.push({
+                pathname: '/editor',
+                params: {
+                    journalId: journalId.toString(),
+                    date: formattedDate
+                }
+            });
         } catch (error) {
             console.log(error);
+            alert('Failed to create journal. Please try again.');
         }
     }
 

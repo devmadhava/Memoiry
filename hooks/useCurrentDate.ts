@@ -1,87 +1,51 @@
-// import { useMemo } from "react";
-
-// type CurrentDate = {
-//     date: string;
-//     month: string;
-//     year: string;
-// }
-
-// /**
-//  * A hook that provides the current date, month, and year as strings.
-//  * @returns {CurrentDate} An object containing date, month, and year as strings.
-//  */
-// function useCurrentDate() : CurrentDate {
-//     return useMemo(() => {
-//         const currentDate = new Date();
-//         const monthNames = [
-//             "January", "February", "March", "April", "May", "June", 
-//             "July", "August", "September", "October", "November", "December"
-//         ];
-//         return {
-//             date: currentDate.getDate().toString(),
-//             month: monthNames[currentDate.getMonth()],
-//             year: currentDate.getFullYear().toString(),
-//         };
-//     }, []);
-// }
-
-// export default useCurrentDate;
-
-
+import { useMemo } from "react";
 import { formatDate } from "@/services/dates";
-import { useState, useEffect } from "react";
 
-type CurrentDate = {
-    currentDate: Date,
-    formattedCurrentDate: string;
-    date: string;
-    month: string;
-    year: string;
+/**
+ * Represents the current date information.
+ */
+export type CurrentDate = {
+  /** The full JavaScript Date object for the current moment */
+  currentDate: Date;
+  /** The formatted date string, e.g., "2025-10-12" */
+  formattedCurrentDate: string;
+  /** Day of the month as a string, e.g., "12" */
+  date: string;
+  /** Month name as a string, e.g., "October" */
+  month: string;
+  /** Year as a string, e.g., "2025" */
+  year: string;
 };
 
 /**
- * A hook that provides the current date, month, and year as strings.
- * Automatically updates when the date changes.
- * @returns {CurrentDate} An object containing date, month, and year as strings.
+ * Custom React hook to get the current date information.
+ * 
+ * Returns an object containing the current date, formatted date string,
+ * day, month name, and year. The values are memoized for performance
+ * and do not automatically update unless the component re-renders.
+ *
+ * @returns {CurrentDate} An object with current date info
+ *
+ * @example
+ * const { currentDate, formattedCurrentDate, date, month, year } = useCurrentDate();
+ * console.log(formattedCurrentDate); // "2025-10-12"
  */
 function useCurrentDate(): CurrentDate {
-    const monthNames = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December",
-    ];
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
 
-    const getDateInfo = () => {
-        const currentDate = new Date();
-        return {
-            currentDate,
-            formattedCurrentDate: formatDate(currentDate),
-            date: currentDate.getDate().toString(),
-            month: monthNames[currentDate.getMonth()],
-            year: currentDate.getFullYear().toString(),
-        };
+  return useMemo(() => {
+    const now = new Date();
+    return {
+      currentDate: now,
+      formattedCurrentDate: formatDate(now),
+      date: now.getDate().toString(),
+      month: monthNames[now.getMonth()],
+      year: now.getFullYear().toString(),
     };
-
-    const [currentDate, setCurrentDate] = useState<CurrentDate>(getDateInfo);
-
-    useEffect(() => {
-        const now = new Date();
-        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
-        const timeUntilMidnight = midnight.getTime() - now.getTime();
-
-        // Set timeout to update date at midnight, then set an interval to update daily
-        const timeout = setTimeout(() => {
-            setCurrentDate(getDateInfo());
-            const interval = setInterval(() => {
-                setCurrentDate(getDateInfo());
-            }, 24 * 60 * 60 * 1000); // 24 hours interval
-
-            return () => clearInterval(interval);
-        }, timeUntilMidnight);
-
-        return () => clearTimeout(timeout); // Cleanup on unmount
-    }, []);
-
-    return currentDate;
+  }, []);
 }
 
 export default useCurrentDate;

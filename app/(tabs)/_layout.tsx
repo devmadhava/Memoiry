@@ -32,7 +32,7 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{title: 'Home'}}/>
       <Tabs.Screen name='search' options={{title: "Search"}}/>
       <Tabs.Screen name='create' options={{title: "Create"}}/>
-      <Tabs.Screen name='gallery' options={{title: "Gallery"}}/>
+      {/* <Tabs.Screen name='gallery' options={{title: "Gallery"}}/> */}
       <Tabs.Screen name='user' options={{title: "User"}}/>
     </Tabs>
   );

@@ -4,6 +4,12 @@ Memoiry is a **React Native** journaling app built with **Expo** and **Gluestack
 
 ---
 
+## Quick Start
+
+Pull the repository, install dependencies with `npm install`, set up **Expo** and **Android Studio** (or iOS Simulator with Xcode), then run `npm run start` to launch the app in **Expo Go**.
+
+---
+
 ## Features
 
 - Create, read, update, and delete journal entries (CRUD)

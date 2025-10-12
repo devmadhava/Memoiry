@@ -11,39 +11,31 @@ import LoadingCard from '@/components/cards/LoadingCard';
 import useLanguageStore from '@/store/languageStore';
 import textStyles from '@/styles/text';
 import { moderateScale } from 'react-native-size-matters';
-import { fetchJournalsWithEntriesOnDate, fetchJournalsWithEntriesOrEmptyForDate } from '@/services/sqlite/journals';
+import { fetchAllJournalsForDate } from '@/services/sqlite/journals';
 import { useSQLiteContext } from 'expo-sqlite';
 import { HomeScreenData } from '@/types/crud-types';
-import { isDateCurrentDate, isValidDateBetweenCreatedJournalAndCurrent } from '@/services/dates';
+import { searchEntriesByTermAndDate } from '@/services/sqlite/search';
 
 export default function HomeScreen() {
     const [date, setDate] = useState(new Date());
     const [data, setData] = useState<null | HomeScreenData[]>(null);
     const [isLoading, setIsLoading] = useState(false);
     
-    const {currentDate, date : currentNumericDate, month : currentMonth, year : currentYear} = useCurrentDate();
+    const {date: currentDateExact, month : currentMonth, year : currentYear} = useCurrentDate();
     const {colors} = useAppStore();
     const {intl} = useLanguageStore();
     const db = useSQLiteContext();
-    
 
     useEffect(() => {
         if (isLoading) return;
         const runFetch = async () => {
             const formattedDate = date.toISOString().slice(0, 10);
-            const currenFormattedtDate = new Date().toISOString().slice(0, 10);
-
+            setIsLoading(true); // Start loading
             try {
-                const result = await fetchJournalsWithEntriesOnDate(db, formattedDate);
-                const refinedResult = result.filter((journal) => {
-                    const journalCreatedAt = new Date(journal.CreatedAt);
-                    journalCreatedAt.setHours(0, 0, 0, 0);
-                    const givenDate = date;
-                    givenDate.setHours(0, 0, 0, 0);
-                    return givenDate >= journalCreatedAt;
-                })
-
-                setData(refinedResult);
+                // Use the new function that fetches all journals created before or on the selected date
+                const result = await searchEntriesByTermAndDate(db, '', formattedDate);
+                // const result = await fetchAllJournalsForDate(db, formattedDate);
+                setData(result);
             } catch (error) {
                 console.error(error);
             } finally {
@@ -53,7 +45,7 @@ export default function HomeScreen() {
         
         setIsLoading(true);
         runFetch();
-    }, [date, currentNumericDate, currentDate]);
+    }, [date]);
 
     async function requestDateChange(selectedDate: Date) {
         setDate(selectedDate);
@@ -63,7 +55,8 @@ export default function HomeScreen() {
         <SafeAreaView style={[styles.wrapper, {backgroundColor: colors.background}]}>
             <HomeScreenHeader style={{marginBottom: 16}} />
             <ScrollView contentContainerStyle={styles.contentContainer}>
-                <HomeScreenCard date={currentNumericDate} year={currentYear} month={currentMonth}/>
+                <HomeScreenCard date={currentDateExact} year={currentYear} month={currentMonth}/>
+                {/* <HomeScreenCard date={formattedCurrentDate} year={currentYear} month={currentMonth}/> */}
                 <DatePicker onDateChange={requestDateChange}  value={date} setValue={setDate}/>
                 {isLoading ? (
                     <LoadingCard color={colors.background} />

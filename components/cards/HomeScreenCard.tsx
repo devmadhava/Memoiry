@@ -13,6 +13,8 @@ type HighlightCardProps = {
 export default function HomeScreenCard({ date, month, year, style }: HighlightCardProps) {
     const {colors} = useAppStore();
 
+    console.log(date, month, year)
+
     return (
         <View style={[styles.container, {backgroundColor: colors.white}, style]}>
             <View style={styles.dateContainer}>

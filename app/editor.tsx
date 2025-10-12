@@ -5,15 +5,16 @@ import * as ImagePicker from 'expo-image-picker';
 // import * as RNImgToBase64 from 'react-native-image-base64';
 import * as FileSystem from 'expo-file-system';
 import { router, useLocalSearchParams } from "expo-router";
+import * as SQLite from 'expo-sqlite';
 import { SafeAreaView } from "react-native-safe-area-context";
 import useAppStore from "@/store/appStore";
 import useLanguageStore from "@/store/languageStore";
 import useUserStore from "@/store/userStore";
 import { moderateScale } from "react-native-size-matters";
 import { EntryData } from "@/types/crud-types";
-import { fetchEntryByJournalIdAndEntryDate } from "@/services/sqlite/entries";
-import { useSQLiteContext } from "expo-sqlite";
-import { isValidDateBetweenCreatedJournalAndCurrent, compareStringDates, formatDate, isDateOnOrBeforeCurrent, isDateCurrentDate } from "@/services/dates";
+import { fetchEntryByJournalIdAndEntryDate, saveEntryByJournalIdAndDate } from "@/services/sqlite/entries";
+import { fetchJournalById } from "@/services/sqlite/journals";
+import { formatDate } from "@/services/dates";
 import textStyles from "@/styles/text";
 import DatePicker from "@/components/DateFilter";
 import { WebViewErrorEvent, WebViewNavigationEvent } from "react-native-webview/lib/WebViewTypes";
@@ -49,7 +50,7 @@ export default function EditorScreen() {
     const [data, setData] = useState<null | EntryData>(null);
     const [date, setDate] = useState(new Date(entryDate));
 
-    const db = useSQLiteContext();
+    const db = SQLite.useSQLiteContext();
     const [entryTitle, setEntryTitle] = useState<string>(intl("pleaseEnterATitleForToday"));
     const [editorContent, setEditorContent] = useState<any>(`<div>${tagline}<div>`);
 
@@ -62,36 +63,47 @@ export default function EditorScreen() {
         if (!journalId || !entryDate) return;
         const formattedSelectedDate = formatDate(date);
 
-        // Compare if the date (date) given is before or on the current date (currentDate)
-        const isProvidedDateValid = isDateOnOrBeforeCurrent({selected: date, current: currentDate});
-        if (isProvidedDateValid === 'INVALID_DATE') {
-            alert('Invalid Date...');
-            return;
-        }
-
-        // If Date is Current then allow edit mode if it s not then dont
-        const isCurrentDate = isDateCurrentDate({selected: date, current: currentDate});
-        if (isCurrentDate) {
-            setInEditMode(true);
-        } else {
-            setInEditMode(false);
-        }
+        // Always allow edit mode - no date restrictions
+        setInEditMode(true);
         
         const fetchEntry = async () => {
             try {
                 const result = await fetchEntryByJournalIdAndEntryDate(db, Number(journalId), formattedSelectedDate);
                 if (!result) {
                     console.log("No such Entry and Journal Exists");
-                }
+                    // Fetch the journal data to get the creation date
+                    const journalData = await fetchJournalById(db, Number(journalId));
+                    if (!journalData) {
+                        console.error("Journal not found");
+                        return;
+                    }
 
-                const journalDate = result?.CreatedAt?.slice(0, 10);
-                if (!journalDate) return;
+                    // Allow entry creation if the selected date is on or after the journal creation date
+                    const selectedDateObj = new Date(formattedSelectedDate);
+                    const journalDateObj = new Date(journalData.CreatedAt.slice(0, 10));
+                    
+                    // if (selectedDateObj < journalDateObj) {
+                    //     console.error("You can not create the entry for this journal - entry date is before journal creation");
+                    //     return;
+                    // }
 
-                const dateStatus = compareStringDates(formattedSelectedDate, journalDate);
-                if (dateStatus !== 'CAN_CREATE') {
-                    console.error("You can not create the entry for this journal");
+                    // Set up data for new entry
+                    setData({
+                        JournalID: journalData.JournalID,
+                        JournalTitle: journalData.Title,
+                        CreatedAt: journalData.CreatedAt,
+                        EntryID: null,
+                        Date: null,
+                        Title: null,
+                        Content: null,
+                    });
+                    setEntryTitle(intl("pleaseEnterATitleForToday"));
+                    setEditorContent(`<div>${tagline}<div>`);
+                    editorRef.current?.setContentHTML(`<div>${tagline}<div>`);
                     return;
                 }
+
+                // No date restrictions - allow editing any entry
 
                 setData(result);
                 if (result?.Title) {
@@ -161,19 +173,43 @@ export default function EditorScreen() {
     }
 
     async function onSave() {
-        console.log("save")
+        if (!data || !entryTitle.trim() || entryTitle === intl("pleaseEnterATitleForToday")) {
+            alert("Please enter a title for your entry");
+            return;
+        }
+
+        try {
+            const formattedDate = formatDate(date);
+            const entryId = await saveEntryByJournalIdAndDate(
+                db, 
+                data.JournalID, 
+                formattedDate, 
+                entryTitle.trim(), 
+                editorContent
+            );
+            
+            if (entryId) {
+                alert("Entry saved successfully!");
+                // Update the data to reflect the saved entry
+                setData({
+                    ...data,
+                    EntryID: entryId,
+                    Date: formattedDate,
+                    Title: entryTitle.trim(),
+                    Content: editorContent,
+                });
+            } else {
+                alert("Failed to save entry");
+            }
+        } catch (error) {
+            console.error("Error saving entry:", error);
+            alert("Failed to save entry. Please try again.");
+        }
     }
 
     async function requestDateChange(selectedDate: Date) {
-        const journalDate = data?.CreatedAt;
-        if (!journalDate) return;
-
-        const isDateValid =  isValidDateBetweenCreatedJournalAndCurrent({journal: new Date(journalDate), selected: selectedDate, current: currentDate});
-        if (isDateValid === 'INVALID_DATE'){
-            alert(intl("journalForThisDateIsNotPossible"));
-            return;
-        } 
-
+        // No date restrictions - allow changing to any date
+        
         if (
             (data?.Title !== entryTitle && entryTitle !== intl("pleaseEnterATitleForToday")) 
             || (data?.Content !== editorContent && editorContent !== `<div>${tagline}<div>`)
