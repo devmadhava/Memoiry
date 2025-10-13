@@ -45,8 +45,9 @@
         "origin": false
       },
       "eas": {
-        "projectId": "fb33ecf4-c687-4a29-acd1-e5463e11bf30"
+        "projectId": "5ae598aa-d1a6-4801-b4c9-3683241e342c"
       }
-    }
+    },
+    "owner": "devmad.sharma"
   }
 }
